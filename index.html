@@ -994,6 +994,39 @@
     $("stand").addEventListener("click", stand);
     $("claim-bonus").addEventListener("click", claimBonus);
 
+    // Sneltoetsen: 1 = Start spel, 2 = Hit, 3 = Stand.
+    document.addEventListener("keydown", event => {
+      if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
+
+      const target = event.target;
+      const isTyping = target instanceof HTMLElement && (
+        target.isContentEditable ||
+        ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)
+      );
+      if (isTyping || $("game-screen").hidden) return;
+
+      switch (event.key) {
+        case "1":
+          if (!$("start").disabled) {
+            event.preventDefault();
+            startGame();
+          }
+          break;
+        case "2":
+          if (!$("hit").disabled) {
+            event.preventDefault();
+            hit();
+          }
+          break;
+        case "3":
+          if (!$("stand").disabled) {
+            event.preventDefault();
+            stand();
+          }
+          break;
+      }
+    });
+
     $("start-playing").addEventListener("click", () => {
       if (!currentUser) return;
       $("welcome-screen").hidden = true;
