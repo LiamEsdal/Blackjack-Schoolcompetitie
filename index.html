@@ -364,10 +364,16 @@
       <div class="bet-row">
         <label for="bet">Je inzet:</label>
         <select id="bet">
-          <option value="1">1 chip</option>
-          <option value="2">2 chips</option>
-          <option value="5">5 chips</option>
-          <option value="10">10 chips</option>
+          <option value="1" data-unlock="1">1 chip</option>
+          <option value="2" data-unlock="2">2 chips</option>
+          <option value="5" data-unlock="5">5 chips</option>
+          <option value="10" data-unlock="10">10 chips</option>
+          <option value="25" data-unlock="101">25 chips (vanaf 101)</option>
+          <option value="50" data-unlock="251">50 chips (vanaf 251)</option>
+          <option value="100" data-unlock="501">100 chips (vanaf 501)</option>
+          <option value="250" data-unlock="1001">250 chips (vanaf 1.001)</option>
+          <option value="500" data-unlock="2501">500 chips (vanaf 2.501)</option>
+          <option value="1000" data-unlock="5001">1.000 chips (vanaf 5.001)</option>
         </select>
       </div>
 
@@ -489,12 +495,16 @@
 
       const betSelect = $("bet");
       [...betSelect.options].forEach(option => {
-        option.disabled = Number(option.value) > chips;
+        const unlockAt = Number(option.dataset.unlock || option.value);
+        option.disabled = chips < unlockAt || Number(option.value) > chips;
       });
 
-      if (Number(betSelect.value) > chips) {
-        const available = [10, 5, 2, 1].find(n => n <= chips);
-        if (available) betSelect.value = String(available);
+      if (betSelect.selectedOptions[0]?.disabled) {
+        const available = [...betSelect.options]
+          .filter(option => !option.disabled)
+          .map(option => Number(option.value))
+          .sort((a, b) => b - a)[0];
+        if (available !== undefined) betSelect.value = String(available);
       }
 
       $("start").disabled = gameActive || chips < 1;
