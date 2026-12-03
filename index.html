@@ -577,9 +577,13 @@
 
       const betSelect = $("bet");
 
-      // Houd de keuzelijst altijd beperkt tot deze vier vaste inzetten.
-      // Zo verschijnen er nooit extra opties bij een hoger chipsaldo.
-      const fixedBets = [[1, "1 chip"], [2, "2 chips"], [5, "5 chips"], [10, "10 chips"]];
+      // Dezelfde inzetopties staan altijd in de lijst; er worden nooit
+      // opties toegevoegd zodra het chipsaldo stijgt. 25 chips is verwijderd.
+      const fixedBets = [
+        [1, "1 chip"], [2, "2 chips"], [5, "5 chips"], [10, "10 chips"],
+        [20, "20 chips"], [50, "50 chips"], [100, "100 chips"],
+        [250, "250 chips"], [500, "500 chips"]
+      ];
       const currentBetValue = Number(betSelect.value) || 1;
       betSelect.replaceChildren(...fixedBets.map(([value, label]) => {
         const option = document.createElement("option");
@@ -589,8 +593,8 @@
         return option;
       }));
 
-      // Staat de geselecteerde inzet boven je saldo, kies dan de hoogste
-      // vaste inzet die je op dit moment wel kunt betalen.
+      // Behoud de keuze als die betaalbaar is; anders kies de hoogste
+      // vaste inzet die binnen het huidige saldo past.
       const selected = [...betSelect.options].find(option => Number(option.value) === currentBetValue);
       if (selected && !selected.disabled) {
         betSelect.value = String(currentBetValue);
@@ -612,7 +616,6 @@
 
 
     function applyGameState(data) {
-      const previousChips = chips;
       const wasActive = gameActive;
 
 
@@ -638,14 +641,13 @@
 
 
       if (!gameActive && (wasActive || playerHand.length > 0)) {
-        if (handValue(playerHand) > 21) {
-          meld("dood");
-        } else if (chips > previousChips) {
-          meld("gewonnen");
-        }
+        // Leid winst/verlies niet af uit de chipverandering: bij gelijkspel
+        // wordt de inzet teruggegeven en lijkt het saldo dus hoger. Gebruik
+        // alleen de expliciete servermelding voor de uitslag.
         if (chips < 1) {
-          meld("dood");
           meld("game over");
+        } else if (data.message) {
+          setStatus(data.message);
         }
       }
     }
