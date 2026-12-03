@@ -419,12 +419,7 @@
           <option value="2">2 chips</option>
           <option value="5">5 chips</option>
           <option value="10">10 chips</option>
-          <option value="20" data-min-chips="101">20 chips (vanaf 101)</option>
-          <option value="25" data-min-chips="101">25 chips (vanaf 101)</option>
-          <option value="50" data-min-chips="250">50 chips (vanaf 250)</option>
-          <option value="100" data-min-chips="500">100 chips (vanaf 500)</option>
-          <option value="250" data-min-chips="1000">250 chips (vanaf 1.000)</option>
-          <option value="500" data-min-chips="2500">500 chips (vanaf 2.500)</option>
+          <option value="25">25 chips</option>
         </select>
       </div>
 
@@ -566,20 +561,31 @@
     }
 
 
+    // Toon een korte melding bij winst, verlies of game over.
+    // Deze functie wordt gebruikt wanneer een spelronde via Supabase eindigt.
+    function meld(type) {
+      const messages = {
+        dood: "Helaas, deze ronde is verloren. Probeer het opnieuw!",
+        gewonnen: "Gewonnen! Je hebt chips verdiend.",
+        "game over": "Game over: je hebt geen chips meer."
+      };
+      setStatus(messages[type] || String(type));
+    }
+
+
     function updateBalance() {
       $("balance").textContent = chips;
 
       const betSelect = $("bet");
 
-      // Een inzet is alleen beschikbaar als het saldo zowel de minimumgrens
-      // als de volledige inzet dekt.
+      // De inzetopties blijven altijd hetzelfde; alleen inzetten die je
+      // huidige saldo niet kan betalen worden tijdelijk uitgeschakeld.
       [...betSelect.options].forEach(option => {
-        const bet = Number(option.value);
-        const minimum = Number(option.dataset.minChips || 0);
-        option.disabled = chips < minimum || bet > chips;
+        option.disabled = Number(option.value) > chips;
       });
 
-      // Als de gekozen inzet niet meer kan, selecteer de hoogste geldige inzet.
+      // Staat de geselecteerde inzet boven je saldo, kies dan de hoogste
+      // vaste inzet die je op dit moment wel kunt betalen.
       const selected = betSelect.selectedOptions[0];
       if (!selected || selected.disabled) {
         const available = [...betSelect.options]
@@ -1294,4 +1300,5 @@
   </script>
 </body>
 </html>
+
 
