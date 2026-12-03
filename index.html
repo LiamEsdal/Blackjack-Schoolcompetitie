@@ -419,7 +419,6 @@
           <option value="2">2 chips</option>
           <option value="5">5 chips</option>
           <option value="10">10 chips</option>
-          <option value="25">25 chips</option>
         </select>
       </div>
 
@@ -578,23 +577,28 @@
 
       const betSelect = $("bet");
 
-      // De inzetopties blijven altijd hetzelfde; alleen inzetten die je
-      // huidige saldo niet kan betalen worden tijdelijk uitgeschakeld.
-      [...betSelect.options].forEach(option => {
-        option.disabled = Number(option.value) > chips;
-      });
+      // Houd de keuzelijst altijd beperkt tot deze vier vaste inzetten.
+      // Zo verschijnen er nooit extra opties bij een hoger chipsaldo.
+      const fixedBets = [[1, "1 chip"], [2, "2 chips"], [5, "5 chips"], [10, "10 chips"]];
+      const currentBetValue = Number(betSelect.value) || 1;
+      betSelect.replaceChildren(...fixedBets.map(([value, label]) => {
+        const option = document.createElement("option");
+        option.value = String(value);
+        option.textContent = label;
+        option.disabled = value > chips;
+        return option;
+      }));
 
       // Staat de geselecteerde inzet boven je saldo, kies dan de hoogste
       // vaste inzet die je op dit moment wel kunt betalen.
-      const selected = betSelect.selectedOptions[0];
-      if (!selected || selected.disabled) {
+      const selected = [...betSelect.options].find(option => Number(option.value) === currentBetValue);
+      if (selected && !selected.disabled) {
+        betSelect.value = String(currentBetValue);
+      } else {
         const available = [...betSelect.options]
           .filter(option => !option.disabled)
           .sort((a, b) => Number(b.value) - Number(a.value))[0];
-
-        if (available) {
-          betSelect.value = available.value;
-        }
+        if (available) betSelect.value = available.value;
       }
 
       $("start").disabled = gameActive || chips < 1;
@@ -1300,5 +1304,3 @@
   </script>
 </body>
 </html>
-
-
