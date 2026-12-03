@@ -573,32 +573,42 @@
 
       const betSelect = $("bet");
 
-      // Dezelfde inzetopties staan altijd in de lijst; er worden nooit
-      // opties toegevoegd zodra het chipsaldo stijgt. 
+      // [waarde, label, minimum chips om deze inzet vrij te spelen]
       const fixedBets = [
-        [1, "1 chip"], [2, "2 chips"], [5, "5 chips"], [10, "10 chips"],
-        [20, "20 chips"], [50, "50 chips"], [100, "100 chips"],
-        [250, "250 chips"], [500, "500 chips"]
+        [1,   "1 chip",     0],
+        [2,   "2 chips",    0],
+        [5,   "5 chips",    0],
+        [10,  "10 chips",   0],
+        [20,  "20 chips",   100],
+        [50,  "50 chips",   250],
+        [100, "100 chips",  500],
+        [250, "250 chips",  1000],
+        [500, "500 chips",  2000]
       ];
+
+      // Alleen tonen als:
+      // 1. je genoeg chips hebt om het bedrag te betalen
+      // 2. je het niveau hebt bereikt waarop de inzet vrijkomt
+      const availableBets = fixedBets.filter(([value, , unlockAt]) => {
+        return value <= chips && chips >= unlockAt;
+      });
+
       const currentBetValue = Number(betSelect.value) || 1;
-      betSelect.replaceChildren(...fixedBets.map(([value, label]) => {
+
+      betSelect.replaceChildren(...availableBets.map(([value, label]) => {
         const option = document.createElement("option");
         option.value = String(value);
         option.textContent = label;
-        option.disabled = value > chips;
         return option;
       }));
 
-      // Behoud de keuze als die betaalbaar is; anders kies de hoogste
-      // vaste inzet die binnen het huidige saldo past.
-      const selected = [...betSelect.options].find(option => Number(option.value) === currentBetValue);
-      if (selected && !selected.disabled) {
+      // Behoud de vorige keuze als die nog mag, anders de hoogste die nog mag
+      const stillAvailable = availableBets.some(([value]) => value === currentBetValue);
+      if (stillAvailable) {
         betSelect.value = String(currentBetValue);
-      } else {
-        const available = [...betSelect.options]
-          .filter(option => !option.disabled)
-          .sort((a, b) => Number(b.value) - Number(a.value))[0];
-        if (available) betSelect.value = available.value;
+      } else if (availableBets.length > 0) {
+        const highest = availableBets[availableBets.length - 1];
+        betSelect.value = String(highest[0]);
       }
 
       $("start").disabled = gameActive || chips < 1;
