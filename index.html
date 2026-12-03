@@ -467,7 +467,7 @@
   <dialog id="terms-dialog" aria-labelledby="terms-title">
     <div class="terms-content">
       <h2 id="terms-title">Terms of Service – Gebruiksvoorwaarden</h2>
-      <p><strong>Laatste bijgewerkte versie: 17 november 2026</strong></p>
+      <p><strong>Laatste bijgewerkte versie: December 2026</strong></p>
 
 
       <h3>1. Doel van de website</h3>
@@ -482,19 +482,15 @@
       <p>De makers moedigen gokken niet aan. Gebruik deze website niet om te gokken of om weddenschappen met anderen af te sluiten.</p>
 
 
-      <h3>4. Accounts en ranglijst</h3>
-      <p>Gebruik voor de openbare ranglijst een bijnaam en geen volledige echte naam of andere persoonlijke informatie. Houd je wachtwoord geheim.</p>
-
-
-      <h3>5. Beschikbaarheid en gegevens</h3>
+      <h3>4. Beschikbaarheid en gegevens</h3>
       <p>We proberen de website goed te laten werken, maar kunnen niet garanderen dat de website altijd beschikbaar is of dat scores en accountgegevens nooit verloren gaan.</p>
 
 
-      <h3>6. Aansprakelijkheid</h3>
+      <h3>5. Aansprakelijkheid</h3>
       <p>Voor zover de wet dit toestaat, zijn de makers niet aansprakelijk voor indirecte schade of verlies van voortgang of virtuele scores als gevolg van storingen of onderbrekingen. Wettelijke rechten die niet mogen worden uitgesloten blijven gelden.</p>
 
 
-      <h3>7. Gebruik van de website</h3>
+      <h3>6. Gebruik van de website</h3>
       <p>Door de website te gebruiken, ga je ermee akkoord deze alleen als educatieve simulatie te gebruiken en geen pogingen te doen de website, accounts of ranglijst te misbruiken.</p>
 
 
@@ -564,9 +560,9 @@
     // Deze functie wordt gebruikt wanneer een spelronde via Supabase eindigt.
     function meld(type) {
       const messages = {
-        dood: "Helaas, deze ronde is verloren. Probeer het opnieuw!",
-        gewonnen: "Gewonnen! Je hebt chips verdiend.",
-        "game over": "Game over: je hebt geen chips meer."
+        dood: "Verloren, probeer het opnieuw!",
+        gewonnen: "Gewonnen!",
+        "game over": "Je hebt geen chips meer. Je moet wachten op je volgende bonus."
       };
       setStatus(messages[type] || String(type));
     }
@@ -578,7 +574,7 @@
       const betSelect = $("bet");
 
       // Dezelfde inzetopties staan altijd in de lijst; er worden nooit
-      // opties toegevoegd zodra het chipsaldo stijgt. 25 chips is verwijderd.
+      // opties toegevoegd zodra het chipsaldo stijgt. 
       const fixedBets = [
         [1, "1 chip"], [2, "2 chips"], [5, "5 chips"], [10, "10 chips"],
         [20, "20 chips"], [50, "50 chips"], [100, "100 chips"],
