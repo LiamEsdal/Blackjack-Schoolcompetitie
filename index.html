@@ -344,6 +344,65 @@ select {
 .terms-content p {margin:7px 0}
 .terms-actions {display:flex;justify-content:flex-end;margin-top:20px}
 
+/* Statistiekenvenster */
+#stats-dialog {
+  width:min(980px,calc(100vw - 28px));
+  max-height:86vh;
+  padding:0;
+  border:1px solid rgba(255,255,255,.22);
+  border-radius:16px;
+  background:#123b2b;
+  color:white;
+  box-shadow:0 18px 60px rgba(0,0,0,.5);
+}
+
+#stats-dialog::backdrop {background:rgba(0,0,0,.68)}
+
+.stats-content {
+  max-height:86vh;
+  overflow-y:auto;
+  padding:clamp(18px,4vw,28px);
+}
+
+.stats-content h2 {color:var(--gold);margin:0 0 14px}
+
+.stats-summary {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(130px,1fr));
+  gap:10px;
+  margin-bottom:16px;
+}
+
+.stat-box {
+  background:var(--panel);
+  border:1px solid rgba(255,255,255,.15);
+  border-radius:12px;
+  padding:10px;
+  text-align:center;
+}
+
+.stat-box strong {display:block;color:var(--gold);font-size:1.3rem}
+.stat-box span {font-size:.8rem;color:rgba(255,255,255,.75)}
+
+.stats-toolbar {display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+.stats-toolbar label {font-weight:700}
+.stat-box strong {overflow-wrap:anywhere}
+.stats-table-wrap {overflow-x:auto}
+.stats-table {width:100%;min-width:820px;border-collapse:collapse;font-size:.9rem}
+.stats-table td,.stats-table th {white-space:nowrap}
+.stats-table tr.average-row td {font-weight:800;color:var(--gold);border-top:2px solid var(--gold)}
+
+.stats-table th,
+.stats-table td {
+  padding:9px 10px;
+  text-align:left;
+  border-bottom:1px solid rgba(255,255,255,.12);
+}
+
+.stats-table th {color:var(--gold);font-size:.85rem}
+.stats-table td.num,
+.stats-table th.num {text-align:right;font-variant-numeric:tabular-nums}
+
 /* Tablet en mobiel: één kolom, de advertentie staat onder het spel. */
 @media(max-width:900px) {
   .page-layout {
@@ -495,6 +554,7 @@ select {
           <h3>Online ranglijst</h3>
           <p class="muted">De ranglijst toont de naam en actuele chipbalans van iedere speler.</p>
           <ol id="leaderboard"><li>Ranglijst laden…</li></ol>
+          <button id="stats-open" class="secondary" type="button" style="width:100%;margin-top:10px">Alle statistieken</button>
         </div>
 
         <div class="info">
@@ -556,6 +616,36 @@ select {
 
     <div class="terms-actions">
       <button id="terms-close" type="button">Sluiten</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="stats-dialog" aria-labelledby="stats-title">
+  <div class="stats-content">
+    <h2 id="stats-title">Statistieken van alle spelers</h2>
+
+    <div class="stats-summary" id="stats-summary"></div>
+    <div class="stats-toolbar">
+      <label for="stats-sort">Sorteer op:</label>
+      <select id="stats-sort">
+        <option value="total_net_chips">Netto chips</option>
+        <option value="win_percentage">Winstpercentage</option>
+        <option value="games_played">Aantal potjes</option>
+        <option value="average_net_chips_per_game">Netto per potje</option>
+      </select>
+    </div>
+    <p id="stats-message" class="muted" role="status"></p>
+
+    <div class="stats-table-wrap">
+      <table class="stats-table">
+        <thead><tr id="stats-head"></tr></thead>
+        <tbody id="stats-body"></tbody>
+      </table>
+    </div>
+
+    <div class="terms-actions">
+      <button id="stats-refresh" class="secondary" type="button" style="margin-right:8px">Verversen</button>
+      <button id="stats-close" type="button">Sluiten</button>
     </div>
   </div>
 </dialog>
@@ -783,6 +873,184 @@ async function refreshLeaderboard() {
     li.textContent = `${name} — ${total} chips`;
     list.append(li);
   });
+}
+
+function statBox(label,value) {
+  const box = document.createElement("div");
+  box.className = "stat-box";
+  const strong = document.createElement("strong");
+  strong.textContent = value;
+  const span = document.createElement("span");
+  span.textContent = label;
+  box.append(strong,span);
+  return box;
+}
+
+function fmtInt(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? String(Math.round(n)) : "—";
+}
+
+function fmtDec(value,digits=1) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n.toFixed(digits).replace(".",",") : "—";
+}
+
+function fmtSigned(value,digits=0) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return "—";
+  const text = digits ? n.toFixed(digits).replace(".",",") : String(Math.round(n));
+  return n>0 ? "+"+text : text;
+}
+
+function fmtCount(count,percentage) {
+  const c = fmtInt(count);
+  const p = Number(percentage);
+  return Number.isFinite(p) ? `${c} (${fmtDec(p,2)}%)` : c;
+}
+
+let statsRows = [];
+
+function renderStats() {
+  const body = $("stats-body");
+  const head = $("stats-head");
+  const summary = $("stats-summary");
+
+  body.replaceChildren();
+  head.replaceChildren();
+  summary.replaceChildren();
+
+  const average = statsRows.find(row => row?.is_average===true);
+  const players = statsRows.filter(row => row?.is_average!==true);
+
+  if (players.length===0 && !average) {
+    $("stats-message").textContent = "Nog geen statistieken beschikbaar.";
+    return;
+  }
+
+  $("stats-message").textContent = "";
+
+  const sortKey = $("stats-sort").value;
+  players.sort((a,b) => (Number(b[sortKey])||0)-(Number(a[sortKey])||0));
+
+  const playerName = (row,index) =>
+    cleanDisplayName(row?.player_name)||`Speler ${index+1}`;
+
+  const totalGames = players.reduce((sum,row)=>sum+(Number(row.games_played)||0),0);
+
+  summary.append(
+    statBox("Spelers",players.length),
+    statBox("Potjes gespeeld",totalGames)
+  );
+
+  if (average) {
+    summary.append(
+      statBox("Gem. winstpercentage",Number.isFinite(Number(average.win_percentage))?fmtDec(average.win_percentage,2)+"%":"—"),
+      statBox("Gem. netto per potje",fmtSigned(average.average_net_chips_per_game,2))
+    );
+  }
+
+  const qualified = players.filter(row => (Number(row.games_played)||0)>=5);
+  const bestWinner = qualified.reduce((best,row) =>
+    !best || (Number(row.win_percentage)||0)>(Number(best.win_percentage)||0) ? row : best, null);
+  const mostGames = players.reduce((best,row) =>
+    !best || (Number(row.games_played)||0)>(Number(best.games_played)||0) ? row : best, null);
+
+  if (bestWinner) {
+    summary.append(statBox(
+      "Hoogste winst% (min. 5 potjes)",
+      `${playerName(bestWinner,0)} · ${fmtDec(bestWinner.win_percentage,2)}%`
+    ));
+  }
+
+  if (mostGames) {
+    summary.append(statBox(
+      "Meeste potjes",
+      `${playerName(mostGames,0)} · ${fmtInt(mostGames.games_played)}`
+    ));
+  }
+
+  const columns = [
+    "#","Speler","Potjes","Winst","Verlies","Push","Bust",
+    "Gem. inzet","Netto chips","Netto/potje","Gem. eindtotaal"
+  ];
+
+  columns.forEach((label,index) => {
+    const th = document.createElement("th");
+    th.textContent = label;
+    if (index>=2) th.className = "num";
+    head.append(th);
+  });
+
+  const addRow = (row,position,isAverage=false) => {
+    const tr = document.createElement("tr");
+    if (isAverage) tr.className = "average-row";
+
+    const name = isAverage
+      ? (cleanDisplayName(row.player_name)||"Gemiddelde speler")
+      : playerName(row,position-1);
+
+    const cells = [
+      isAverage ? "Ø" : position,
+      name,
+      fmtInt(row.games_played),
+      fmtCount(row.wins,row.win_percentage),
+      fmtCount(row.losses,row.loss_percentage),
+      fmtCount(row.pushes,row.push_percentage),
+      fmtCount(row.busts,row.bust_percentage),
+      fmtDec(row.average_bet),
+      fmtSigned(row.total_net_chips),
+      fmtSigned(row.average_net_chips_per_game,2),
+      fmtDec(row.average_player_final_total)
+    ];
+
+    cells.forEach((value,index) => {
+      const td = document.createElement("td");
+      td.textContent = value;
+      if (index>=2) td.className = "num";
+      tr.append(td);
+    });
+
+    body.append(tr);
+  };
+
+  players.forEach((row,index) => addRow(row,index+1));
+  if (average) addRow(average,0,true);
+}
+
+async function loadStats() {
+  const message = $("stats-message");
+
+  statsRows = [];
+  $("stats-body").replaceChildren();
+  $("stats-head").replaceChildren();
+  $("stats-summary").replaceChildren();
+  message.textContent = "Statistieken laden…";
+
+  const {data,error} = await supabase.rpc("get_blackjack_stats");
+
+  if (error) {
+    console.error("Statistieken laden is mislukt:",error);
+    const missing = error.code==="PGRST202" || error.code==="42883" ||
+      /could not find the function/i.test(error.message||"");
+    const denied = error.code==="42501" || /permission denied/i.test(error.message||"");
+
+    message.textContent = missing
+      ? "De statistiekenfunctie bestaat nog niet in de database. Voer eerst de SQL uit in Supabase."
+      : denied
+        ? "Je hebt geen toegang tot de statistieken. Log in en probeer het opnieuw."
+        : "Statistieken konden niet worden geladen.";
+    return;
+  }
+
+  statsRows = Array.isArray(data) ? data : [];
+  renderStats();
+}
+
+function openStats() {
+  const dialog = $("stats-dialog");
+  if (!dialog.open) dialog.showModal();
+  loadStats();
 }
 
 function showPasswordResetPanel() {
@@ -1136,6 +1404,15 @@ $("terms-close").addEventListener("click",()=>$("terms-dialog").close());
 
 $("terms-dialog").addEventListener("click",event=>{
   if (event.target===$("terms-dialog")) $("terms-dialog").close();
+});
+
+$("stats-open").addEventListener("click",openStats);
+$("stats-refresh").addEventListener("click",loadStats);
+$("stats-sort").addEventListener("change",renderStats);
+$("stats-close").addEventListener("click",()=>$("stats-dialog").close());
+
+$("stats-dialog").addEventListener("click",event=>{
+  if (event.target===$("stats-dialog")) $("stats-dialog").close();
 });
 
 $("login-button").addEventListener("click",signIn);
