@@ -48,11 +48,12 @@ h1 {margin:0;font-size:clamp(1.35rem,4vw,2rem)}
 
 /* Hoofdlayout: advertentie - spel - advertentie */
 .page-layout {
-  width:min(1400px,98vw);
+  width:min(1360px,98vw);
   margin:24px auto 14px;
   display:grid;
-  grid-template-columns: minmax(135px,160px) minmax(0,1000px) minmax(135px,160px);
-  gap:clamp(12px,1.8vw,22px);
+  /* Smalle advertentiekolommen naast de centrale blackjackpagina. */
+  grid-template-columns:108px minmax(0,1000px) 108px;
+  gap:14px;
   align-items:start;
 }
 
@@ -277,11 +278,13 @@ select {
 
 /* Advertentiekolommen */
 .side-ad {
-  display:block;
-  position:sticky;
-  top:20px;
+  display:flex;
+  position:static; /* Blijft op dezelfde plek in de pagina en plakt niet aan het scherm. */
+  flex-direction:column;
+  align-items:stretch;
   width:100%;
-  padding:12px;
+  min-height:370px;
+  padding:10px;
   border:2px solid var(--gold);
   border-radius:14px;
   background:linear-gradient(145deg,#17100a,#59340d);
@@ -290,16 +293,16 @@ select {
   text-decoration:none;
   color:white;
   overflow:hidden;
-  transition:transform .18s ease, box-shadow .18s ease;
+  transition:box-shadow .18s ease;
 }
 
 .side-ad:hover {
-  transform:translateY(-3px);
   box-shadow:0 12px 30px rgba(0,0,0,.45);
 }
 
 .beer-art {
-  min-height:170px;
+  flex:1;
+  min-height:245px;
   padding:14px 6px 10px;
   border-radius:9px;
   background:radial-gradient(circle at 50% 35%,#f8d77d 0,#c77a19 42%,#63370d 100%);
@@ -337,10 +340,11 @@ select {
 
 .right-ad {
   background:linear-gradient(145deg,#123b2b,#08734b);
-  padding:18px 12px;
+  padding:18px 9px;
+  justify-content:center;
 }
 
-.right-ad .ad-icon {font-size:38px;margin-bottom:8px}
+.right-ad .ad-icon {font-size:38px;margin-bottom:14px}
 .right-ad h3 {color:var(--gold);font-size:18px;line-height:1.25;margin:5px 0 10px}
 .right-ad p {font-size:13px;line-height:1.5;margin:8px 0 14px}
 .contact-button {color:var(--ink)}
@@ -370,6 +374,7 @@ select {
 .terms-content p {margin:7px 0}
 .terms-actions {display:flex;justify-content:flex-end;margin-top:20px}
 
+/* Advertenties staan in de normale paginalay-out: ze scrollen mee met de pagina, niet vast met het scherm. */
 /* Op tablets staan de advertenties boven het spel; op mobiel onder elkaar. */
 @media(max-width:900px) {
   .page-layout {
@@ -379,8 +384,8 @@ select {
   .left-ad {grid-column:1;grid-row:1}
   .right-ad {grid-column:2;grid-row:1}
   .site-content {grid-column:1/-1;grid-row:2}
-  .side-ad {position:static;max-width:none}
-  .beer-art {min-height:110px}
+  .side-ad {position:static;max-width:none;min-height:310px}
+  .beer-art {min-height:175px}
   .beer-art .beer-emoji {font-size:43px}
   .beer-art strong {font-size:21px}
   .welcome-screen {margin:20px auto}
@@ -392,8 +397,15 @@ select {
   .left-ad {grid-column:1;grid-row:1}
   .site-content {grid-column:1;grid-row:2}
   .right-ad {grid-column:1;grid-row:3}
-  .side-ad {display:flex;align-items:center;gap:12px;text-align:left;padding:10px}
-  .beer-art {width:105px;min-width:105px;min-height:90px;padding:5px}
+  .side-ad {
+    min-height:0;
+    flex-direction:row;
+    align-items:center;
+    gap:12px;
+    text-align:left;
+    padding:10px;
+  }
+  .beer-art {flex:0 0 105px;width:105px;min-width:105px;min-height:90px;padding:5px}
   .beer-art .beer-emoji {font-size:34px}
   .beer-art strong {font-size:16px;letter-spacing:1px}
   .beer-art small {font-size:8px}
@@ -563,7 +575,7 @@ select {
 
   <!-- RECHTER ADVERTENTIE: CONTACT -->
   <a class="side-ad right-ad"
-     href="mailto:liamschaart@esdalcollege.eu?subject=Advertentieruimte%20op%20Blackjack%20Schoolcompetitie">
+     href="mailto:contact@jouwwebsite.nl?subject=Advertentieruimte%20op%20Blackjack%20Schoolcompetitie">
     <div class="ad-icon" aria-hidden="true">📢</div>
     <div class="right-copy">
       <h3>Jouw advertentie hier?</h3>
