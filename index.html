@@ -13,7 +13,7 @@
   --ink:#17211d;
   --panel:rgba(0,0,0,.22);
   /* Kleur voor jouw eigen naam in de ranglijst */
-  --me:#ff9f43;
+  --me:#ffd166;
 }
 
 * {box-sizing:border-box}
@@ -36,7 +36,7 @@ header {
   border-bottom:1px solid rgba(255,255,255,.12);
 }
 
-h1 {margin:0;font-size:clamp(1.35rem,4vw,2rem)}
+h1 {margin:0;font-size:clamp(1.35rem,4vw,2rem);color:#8f0e04}
 
 .header-right {
   display:flex;
@@ -296,7 +296,7 @@ select {
 #leaderboard li.me {
   color:var(--me);
   font-weight:800;
-  background:rgba(255,159,67,.16);
+  background:rgba(255,209,102,.16);
   border-radius:6px;
   padding:0 6px;
   margin-left:-6px;
@@ -507,7 +507,7 @@ select {
 <header>
   <h1>🂡 Blackjack Schoolcompetitie</h1>
   <div class="header-right">
-    <button id="sound-toggle" class="secondary sound-toggle" type="button" aria-pressed="true">🔊 Geluid aan</button>
+    <button id="sound-toggle" class="sound-toggle" type="button" aria-pressed="true">🔊 Geluid aan</button>
     <div class="balance">Chips: <span id="balance">—</span></div>
   </div>
 </header>
@@ -780,37 +780,6 @@ function tone(freq,at,dur,type="sine",vol=.18) {
   osc.stop(t+dur+.02);
 }
 
-function cardSound(at) {
-  const ctx = audio();
-  if (!ctx) return;
-
-  const t = ctx.currentTime + at;
-  const length = Math.floor(ctx.sampleRate * .07);
-  const buffer = ctx.createBuffer(1,length,ctx.sampleRate);
-  const data = buffer.getChannelData(0);
-
-  for (let i=0;i<length;i++) {
-    data[i] = (Math.random()*2-1)*(1-i/length);
-  }
-
-  const source = ctx.createBufferSource();
-  source.buffer = buffer;
-
-  const filter = ctx.createBiquadFilter();
-  filter.type = "bandpass";
-  filter.frequency.value = 2400;
-
-  const gain = ctx.createGain();
-  gain.gain.value = .35;
-
-  source.connect(filter).connect(gain).connect(ctx.destination);
-  source.start(t);
-}
-
-function playDeal(count) {
-  for (let i=0;i<count;i++) cardSound(i*CARD_DELAY);
-}
-
 function playOutcome(kind,delay=0) {
   if (kind==="win") {
     [523,659,784,1047].forEach((freq,i) =>
@@ -958,8 +927,6 @@ function applyGameState(data,animate=false) {
       Math.max(0,playerHand.length-prevPlayer) +
       Math.max(0,dealerHand.length-prevDealer) +
       (reveal ? 1 : 0);
-
-    if (added>0) playDeal(added);
 
     if (!gameActive && roundStartChips!==null) {
       const startChips = roundStartChips;
