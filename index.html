@@ -12,6 +12,8 @@
   --gold:#ffd166;
   --ink:#17211d;
   --panel:rgba(0,0,0,.22);
+  /* Kleur voor jouw eigen naam in de ranglijst */
+  --me:#ff9f43;
 }
 
 * {box-sizing:border-box}
@@ -35,6 +37,22 @@ header {
 }
 
 h1 {margin:0;font-size:clamp(1.35rem,4vw,2rem)}
+
+.header-right {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:10px;
+}
+
+.header-right button {flex:0 0 auto}
+
+.sound-toggle {
+  min-width:0;
+  padding:9px 14px;
+  font-size:.9rem;
+  white-space:nowrap;
+}
 
 .balance {
   background:#14251e;
@@ -172,6 +190,31 @@ input {
   font-size:2rem;
 }
 
+/* Kaartanimaties */
+@keyframes dealIn {
+  from {opacity:0;transform:translate(-90px,-70px) rotate(-14deg) scale(.7)}
+  to {opacity:1;transform:none}
+}
+
+@keyframes flipIn {
+  from {transform:rotateY(90deg)}
+  to {transform:rotateY(0)}
+}
+
+.card.deal {
+  animation:dealIn .38s ease-out both;
+  animation-delay:var(--delay,0s);
+}
+
+.card.flip {
+  animation:flipIn .4s ease-out both;
+  animation-delay:var(--delay,0s);
+}
+
+@media (prefers-reduced-motion:reduce) {
+  .card.deal,.card.flip {animation:none}
+}
+
 .controls {
   display:flex;
   flex-wrap:wrap;
@@ -248,6 +291,19 @@ select {
 #game-screen[hidden] {display:none!important}
 
 #leaderboard {padding-left:22px;line-height:1.8}
+
+/* Jouw eigen regel in de ranglijst */
+#leaderboard li.me {
+  color:var(--me);
+  font-weight:800;
+  background:rgba(255,159,67,.16);
+  border-radius:6px;
+  padding:0 6px;
+  margin-left:-6px;
+}
+
+#leaderboard li.me::marker {color:var(--me);font-weight:800}
+
 #claim-bonus {margin-top:12px;width:100%}
 
 .site-footer {
@@ -442,6 +498,7 @@ select {
   .card .middle {font-size:1.6rem}
   .info-grid {grid-template-columns:1fr}
   button {flex:1 1 40%}
+  .header-right button {flex:0 0 auto}
 }
 </style>
 </head>
@@ -449,7 +506,10 @@ select {
 <body>
 <header>
   <h1>🂡 Blackjack Schoolcompetitie</h1>
-  <div class="balance">Chips: <span id="balance">—</span></div>
+  <div class="header-right">
+    <button id="sound-toggle" class="secondary sound-toggle" type="button" aria-pressed="true">🔊 Geluid aan</button>
+    <div class="balance">Chips: <span id="balance">—</span></div>
+  </div>
 </header>
 
 <div class="page-layout">
@@ -541,9 +601,9 @@ select {
         </div>
 
         <div class="controls">
-          <button id="start">Start spel</button>
-          <button id="hit" disabled>Hit</button>
-          <button id="stand" disabled>Stand</button>
+          <button id="start">Start spel (1)</button>
+          <button id="hit" disabled>Hit (2)</button>
+          <button id="stand" disabled>Stand (3)</button>
         </div>
 
         <button id="back-to-welcome" class="secondary">Terug naar welkom</button>
@@ -579,7 +639,7 @@ select {
 
   <!-- RECHTER ADVERTENTIE: CONTACT -->
   <a class="side-ad right-ad"
-     href="mailto:liamschaart@esdalcollege.eu Samuelsijbring@esdalcollege.eu?subject=Advertentieruimte%20op%20Blackjack%20Schoolcompetitie">
+     href="mailto:liamschaart@esdalcollege.eu,Samuelsijbring@esdalcollege.eu?subject=Advertentieruimte%20op%20Blackjack%20Schoolcompetitie">
     <div class="ad-icon" aria-hidden="true">📢</div>
     <div class="right-copy">
       <h3>Jouw advertentie hier?</h3>
@@ -659,6 +719,7 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 
 const BONUS_INTERVAL = 10 * 60 * 1000;
 const BONUS_AMOUNT = 10;
+const CARD_DELAY = 0.12; // seconden tussen kaarten
 const $ = id => document.getElementById(id);
 
 let currentUser = null;
@@ -674,6 +735,109 @@ let hideDealerCard = false;
 let isPasswordRecovery = false;
 let isClaiming = false;
 
+// Voor geluid en animaties
+let roundStartChips = null;
+let newRoundPending = false;
+
+/* ---------- Geluid ---------- */
+let audioCtx = null;
+let soundOn = true;
+
+try {
+  soundOn = localStorage.getItem("blackjack-sound") !== "off";
+} catch(error) {}
+
+function audio() {
+  if (!soundOn) return null;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return null;
+
+  try {
+    if (!audioCtx) audioCtx = new AC();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    return audioCtx;
+  } catch(error) {
+    return null;
+  }
+}
+
+function tone(freq,at,dur,type="sine",vol=.18) {
+  const ctx = audio();
+  if (!ctx) return;
+
+  const t = ctx.currentTime + at;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq,t);
+  gain.gain.setValueAtTime(0.0001,t);
+  gain.gain.exponentialRampToValueAtTime(vol,t+.015);
+  gain.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+
+  osc.connect(gain).connect(ctx.destination);
+  osc.start(t);
+  osc.stop(t+dur+.02);
+}
+
+function cardSound(at) {
+  const ctx = audio();
+  if (!ctx) return;
+
+  const t = ctx.currentTime + at;
+  const length = Math.floor(ctx.sampleRate * .07);
+  const buffer = ctx.createBuffer(1,length,ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+
+  for (let i=0;i<length;i++) {
+    data[i] = (Math.random()*2-1)*(1-i/length);
+  }
+
+  const source = ctx.createBufferSource();
+  source.buffer = buffer;
+
+  const filter = ctx.createBiquadFilter();
+  filter.type = "bandpass";
+  filter.frequency.value = 2400;
+
+  const gain = ctx.createGain();
+  gain.gain.value = .35;
+
+  source.connect(filter).connect(gain).connect(ctx.destination);
+  source.start(t);
+}
+
+function playDeal(count) {
+  for (let i=0;i<count;i++) cardSound(i*CARD_DELAY);
+}
+
+function playOutcome(kind,delay=0) {
+  if (kind==="win") {
+    [523,659,784,1047].forEach((freq,i) =>
+      tone(freq,delay+i*.1,.28,"triangle",.2)
+    );
+  } else if (kind==="lose") {
+    [392,330,262,196].forEach((freq,i) =>
+      tone(freq,delay+i*.14,.32,"sawtooth",.08)
+    );
+  } else {
+    tone(440,delay,.14,"sine",.18);
+    tone(440,delay+.17,.14,"sine",.18);
+  }
+}
+
+function playBonus() {
+  tone(988,0,.1,"square",.07);
+  tone(1319,.09,.28,"square",.07);
+}
+
+function updateSoundButton() {
+  const button = $("sound-toggle");
+  button.textContent = soundOn ? "🔊 Geluid aan" : "🔇 Geluid uit";
+  button.setAttribute("aria-pressed",String(soundOn));
+}
+
+/* ---------- Hulpfuncties ---------- */
 function authMessage(message, isError = false) {
   $("auth-message").textContent = message;
   $("auth-message").style.color = isError ? "#ffd0d0" : "#d8ffe7";
@@ -749,8 +913,18 @@ function setPlayingButtons(active) {
   $("start").disabled = active || chips < 1;
 }
 
-function applyGameState(data) {
+function applyGameState(data,animate=false) {
   const wasActive = gameActive;
+  const wasHidden = hideDealerCard;
+
+  let prevPlayer = playerHand.length;
+  let prevDealer = dealerHand.length;
+
+  if (newRoundPending) {
+    prevPlayer = 0;
+    prevDealer = 0;
+    newRoundPending = false;
+  }
 
   chips = Math.max(0,Math.floor(Number(data.chips)||0));
   best = Math.max(chips,Math.floor(Number(data.best)||chips));
@@ -763,7 +937,9 @@ function applyGameState(data) {
   gameActive = Boolean(data.active);
   hideDealerCard = gameActive;
 
-  render();
+  const reveal = animate && wasHidden && !hideDealerCard && dealerHand.length>1;
+
+  render(animate ? {player:prevPlayer,dealer:prevDealer,reveal} : null);
   setPlayingButtons(gameActive);
 
   if (data.message) setStatus(data.message);
@@ -774,6 +950,22 @@ function applyGameState(data) {
       meld("game over");
     } else if (data.message) {
       setStatus(data.message);
+    }
+  }
+
+  if (animate) {
+    const added =
+      Math.max(0,playerHand.length-prevPlayer) +
+      Math.max(0,dealerHand.length-prevDealer) +
+      (reveal ? 1 : 0);
+
+    if (added>0) playDeal(added);
+
+    if (!gameActive && roundStartChips!==null) {
+      const startChips = roundStartChips;
+      roundStartChips = null;
+      const kind = chips>startChips ? "win" : chips<startChips ? "lose" : "push";
+      playOutcome(kind,added*CARD_DELAY+.35);
     }
   }
 }
@@ -811,7 +1003,7 @@ async function gameAction(action,bet=null) {
       throw new Error("De server heeft geen geldige spelstatus teruggegeven.");
     }
 
-    applyGameState(data);
+    applyGameState(data,action!=="load");
 
     if (action!=="load") {
       tabSyncChannel?.postMessage({
@@ -866,11 +1058,25 @@ async function refreshLeaderboard() {
     return;
   }
 
+  const myName = cleanDisplayName(displayName)||accountDisplayName();
+
   data.forEach((entry,index) => {
     const li = document.createElement("li");
     const name = cleanDisplayName(entry?.display_name)||`Speler ${index+1}`;
     const total = Math.max(0,Math.floor(Number(entry?.chips)||0));
-    li.textContent = `${name} — ${total} chips`;
+
+    // Als de server een user_id meestuurt gebruiken we die, anders vergelijken we de naam.
+    const isMe = entry?.user_id
+      ? entry.user_id===currentUser?.id
+      : name===myName;
+
+    if (isMe) {
+      li.classList.add("me");
+      li.textContent = `${name} (jij) — ${total} chips`;
+    } else {
+      li.textContent = `${name} — ${total} chips`;
+    }
+
     list.append(li);
   });
 }
@@ -1299,18 +1505,39 @@ function cardElement(card,hidden=false) {
   return el;
 }
 
-function renderHand(containerId,hand,hideSecond=false) {
+function renderHand(containerId,hand,hideSecond=false,newFrom=Infinity,revealIndex=-1,offset=0) {
   const container = $(containerId);
   container.replaceChildren();
 
   hand.forEach((card,index) => {
-    container.append(cardElement(card,hideSecond&&index===1));
+    const el = cardElement(card,hideSecond&&index===1);
+
+    if (index>=newFrom) {
+      el.classList.add("deal");
+      el.style.setProperty("--delay",`${(offset+index-newFrom)*CARD_DELAY}s`);
+    } else if (index===revealIndex) {
+      el.classList.add("flip");
+      el.style.setProperty("--delay",`${offset*CARD_DELAY}s`);
+    }
+
+    container.append(el);
   });
 }
 
-function render() {
-  renderHand("player-cards",playerHand);
-  renderHand("dealer-cards",dealerHand,hideDealerCard);
+function render(anim=null) {
+  const playerNewFrom = anim ? anim.player : Infinity;
+  const dealerNewFrom = anim ? anim.dealer : Infinity;
+  const playerAdded = anim ? Math.max(0,playerHand.length-anim.player) : 0;
+
+  renderHand("player-cards",playerHand,false,playerNewFrom,-1,0);
+  renderHand(
+    "dealer-cards",
+    dealerHand,
+    hideDealerCard,
+    dealerNewFrom,
+    anim&&anim.reveal ? 1 : -1,
+    playerAdded
+  );
 
   $("player-total").textContent =
     playerHand.length?`(${handValue(playerHand)})`:"";
@@ -1357,6 +1584,7 @@ async function claimBonus() {
 
   try {
     await gameAction("claim_bonus");
+    playBonus();
     await refreshLeaderboard();
   } catch(error) {
     $("bonus-message").textContent = error?.message||"Bonus claimen is mislukt.";
@@ -1369,10 +1597,15 @@ async function claimBonus() {
 async function startGame() {
   if (!currentUser||gameActive) return;
 
+  roundStartChips = chips;
+  newRoundPending = true;
+
   try {
     const result = await gameAction("start",Number($("bet").value));
     if (!result.active) await refreshLeaderboard();
   } catch(error) {
+    roundStartChips = null;
+    newRoundPending = false;
     setStatus(error?.message||"Het spel starten is mislukt.");
   }
 }
@@ -1413,6 +1646,17 @@ $("stats-close").addEventListener("click",()=>$("stats-dialog").close());
 
 $("stats-dialog").addEventListener("click",event=>{
   if (event.target===$("stats-dialog")) $("stats-dialog").close();
+});
+
+$("sound-toggle").addEventListener("click",()=>{
+  soundOn = !soundOn;
+
+  try {
+    localStorage.setItem("blackjack-sound",soundOn?"on":"off");
+  } catch(error) {}
+
+  updateSoundButton();
+  if (soundOn) tone(660,0,.12,"sine",.15);
 });
 
 $("login-button").addEventListener("click",signIn);
@@ -1483,6 +1727,7 @@ supabase.auth.onAuthStateChange((event,session)=>{
   },0);
 });
 
+updateSoundButton();
 setInterval(updateBonusTimer,1000);
 
 if (checkUrlForRecovery()) showPasswordResetPanel();
